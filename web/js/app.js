@@ -191,7 +191,16 @@ function renderList() {
   if (S.line !== 'all') rows = rows.filter((r) => r.line === S.line);
 
   // Bandeau de perturbation (seulement s'il y en a une, en mode Maintenant)
-  const dis = S.mode === 'now' ? S.disruptions.filter((x) => commonLines().includes(x.line) && (S.line === 'all' || x.line === S.line)) : [];
+  // Seulement pour les lignes qui font vraiment le trajet (ex. pas la ligne L entre Cergy et La Défense),
+  // et un seul bandeau par ligne : le plus grave (le détail complet est derrière « Plus d'informations »).
+  const serving = lines.length ? lines : S.nextFirst ? [S.nextFirst.line] : commonLines();
+  const dis = S.mode !== 'now' ? [] : serving
+    .filter((l) => S.line === 'all' || l === S.line)
+    .map((l) => {
+      const all = S.disruptions.filter((x) => x.line === l);
+      return all.find((x) => x.level === 'interrompu') || all[0];
+    })
+    .filter(Boolean);
   $('#banners').innerHTML = dis.map((x) => {
     const end = x.end ? (sameDay(x.end, new Date(clock())) ? hm(x.end) : dayWord(x.end) + ' à ' + hm(x.end)) : '';
     const url = CONFIG.infoUrl[x.line];
@@ -344,7 +353,7 @@ async function start() {
     return;
   }
   S.byId = new Map(S.stations.map((s) => [s.id, s]));
-  api = createApi(source, { scenario, stationName: nameOf });
+  api = createApi(source, { scenario, stationName: nameOf, navId: (id) => (station(id) && station(id).nav) || id });
 
   const f = S.favs.find((x) => station(x.a) && station(x.b)) || CONFIG.defaultFavorite;
   [S.o, S.d] = eveningReturn() ? [f.b, f.a] : [f.a, f.b];

@@ -12,8 +12,8 @@ import { createMockApi } from './mock.js';
 const LINE_IDS = { A: 'C01742', L: 'C01740' };
 const lineFromRef = (ref) => (/C01742/.test(ref || '') ? 'A' : /C01740/.test(ref || '') ? 'L' : null);
 
-export function createApi(source, { scenario, stationName }) {
-  if (source === 'live') return liveApi(stationName);
+export function createApi(source, { scenario, stationName, navId }) {
+  if (source === 'live') return liveApi(navId || ((id) => id));
   return createMockApi(scenario, stationName);
 }
 
@@ -50,6 +50,7 @@ function parseVisits(json) {
     const c = j.MonitoredCall || {};
     return {
       ref: (j.FramedVehicleJourneyRef && j.FramedVehicleJourneyRef.DatedVehicleJourneyRef) || v.ItemIdentifier,
+      num: val(j.TrainNumbers && j.TrainNumbers.TrainNumberRef) || val(j.VehicleJourneyName) || '',
       line: lineFromRef(val(j.LineRef)),
       terminus: val(j.DestinationName) || val(c.DestinationDisplay) || '',
       aimedDep: date(c.AimedDepartureTime),
@@ -72,18 +73,24 @@ const navFormat = (d) => {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}T${p(d.getHours())}${p(d.getMinutes())}00`;
 };
 
-function liveApi() {
+// Les gares sont désignées par leur identifiant de zone de correspondance (champ "nav" de stations.json) :
+// il couvre tous les quais d'une gare (ex. RER A et ligne L à La Défense), en temps réel comme pour les horaires prévus.
+function liveApi(navId) {
   return {
     // Temps réel : passages à la gare de départ, recoupés avec ceux de la gare d'arrivée (même course).
     async realtime(o, d) {
-      const [from, to] = await Promise.all([get('/departures', { stop: o }), get('/departures', { stop: d })]);
-      const atDest = new Map(parseVisits(to).map((v) => [v.ref, v]));
+      const [from, to] = await Promise.all([get('/departures', { stop: navId(o) }), get('/departures', { stop: navId(d) })]);
+      const destVisits = parseVisits(to);
+      const byRef = new Map(destVisits.map((v) => [v.ref, v]));
+      const arrOf = (v) => v.expArr || v.aimedArr || v.expDep || v.aimedDep;
+      // Recoupement : même course ; à défaut, même numéro de train arrivant dans les 90 min (les exploitants RATP/SNCF n'ont pas toujours la même référence).
+      const match = (v, dep) => byRef.get(v.ref) || (v.num && destVisits.find((x) => x.line === v.line && x.num === v.num && arrOf(x) > dep && arrOf(x) - dep < 90 * 60000));
       return parseVisits(from)
         .filter((v) => v.aimedDep || v.expDep)
         .map((v) => {
-          const dv = atDest.get(v.ref);
           const dep = v.expDep || v.aimedDep;
-          const arr = dv ? dv.expArr || dv.aimedArr || dv.expDep || dv.aimedDep : null;
+          const dv = match(v, dep);
+          const arr = dv ? arrOf(dv) : null;
           if (!arr || arr <= dep) return null; // ce train ne dessert pas la gare d'arrivée (ou hors horizon)
           return { line: v.line, terminus: v.terminus, depPlanned: v.aimedDep || dep, dep, arr, cancelled: v.cancelled, realtime: true };
         })
@@ -94,7 +101,7 @@ function liveApi() {
     // Horaires prévus (plusieurs jours à l'avance) : calculateur d'itinéraires Navitia, trains directs A et L uniquement.
     async planned(o, d, when, represents, count) {
       const json = await get('/journeys', {
-        from: o, to: d, datetime: navFormat(when),
+        from: navId(o), to: navId(d), datetime: navFormat(when),
         represents: represents === 'arrive' ? 'arrival' : 'departure', count: String(count),
       });
       if (!json || !Array.isArray(json.journeys)) {
@@ -110,7 +117,7 @@ function liveApi() {
         if (!line) return null;
         const dep = navDate(s.departure_date_time);
         return {
-          line, terminus: info.direction || info.headsign || '',
+          line, terminus: (info.direction || info.headsign || '').replace(/\s*\([^)]*\)$/, ''), // « Boissy-Saint-Léger (Boissy-Saint-Léger) » -> « Boissy-Saint-Léger »
           depPlanned: navDate(s.base_departure_date_time) || dep, dep,
           arr: navDate(s.arrival_date_time), cancelled: false, realtime: false,
         };
@@ -122,18 +129,25 @@ function liveApi() {
       const lists = await Promise.all(lines.map(async (line) => {
         const json = await get('/disruptions', { line: LINE_IDS[line] });
         const now = new Date();
-        return (json.disruptions || []).filter((x) => x.status === 'active').map((x) => {
+        // On ne garde que ce qui touche la ligne elle-même (pas les pannes d'ascenseur ou d'escalator signalées en gare),
+        // et seulement pendant sa période d'application.
+        const onLine = (x) => (x.impacted_objects || []).some((o) => o.pt_object && o.pt_object.embedded_type === 'line');
+        return (json.disruptions || []).filter((x) => x.status === 'active' && onLine(x)).map((x) => {
           const effect = x.severity && x.severity.effect;
           const level = effect === 'NO_SERVICE' ? 'interrompu'
             : ['SIGNIFICANT_DELAYS', 'REDUCED_SERVICE', 'DETOUR', 'MODIFIED_SERVICE'].includes(effect) ? 'perturbe' : null;
           if (!level) return null;
+          const period = (x.application_periods || []).find((p) => navDate(p.begin) <= now && now <= navDate(p.end));
+          if (!period) return null;
           const msgs = x.messages || [];
           const title = msgs.find((m) => m.channel && (m.channel.types || []).includes('title')) || msgs[0];
-          const period = (x.application_periods || []).find((p) => navDate(p.begin) <= now && now <= navDate(p.end));
-          return { line, level, detail: plainText(title && title.text) || plainText(x.cause), end: period ? navDate(period.end) : null };
+          const end = navDate(period.end);
+          // Une fin lointaine (travaux, grève sur plusieurs jours) n'est pas une « reprise estimée » : on ne l'affiche pas.
+          return { line, level, detail: plainText(title && title.text) || plainText(x.cause), end: end && end - now < 24 * 3600000 ? end : null };
         }).filter(Boolean);
       }));
-      return lists.flat();
+      const seen = new Set();
+      return lists.flat().filter((x) => !seen.has(x.line + x.detail) && seen.add(x.line + x.detail));
     },
   };
 }
