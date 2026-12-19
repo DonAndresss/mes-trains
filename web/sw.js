@@ -1,7 +1,7 @@
 // Service worker minimal : l'app s'ouvre même sans réseau (fichiers de l'app en cache).
 // Stratégie « réseau d'abord » : une nouvelle version en ligne est prise immédiatement.
 // Changer VERSION à chaque mise en ligne qui modifie la liste ci-dessous.
-const VERSION = 'mestrains-v2';
+const VERSION = 'mestrains-v3';
 const SHELL = [
   './', 'index.html', 'styles.css', 'stations.json', 'manifest.webmanifest',
   'js/app.js', 'js/api.js', 'js/clock.js', 'js/config.js', 'js/errors.js', 'js/favorites.js', 'js/mock.js',
