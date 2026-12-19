@@ -1,0 +1,12 @@
+# Secrets : ne jamais versionner
+.dev.vars
+*.secret
+.env
+.env.*
+
+# Outils
+node_modules/
+.wrangler/
+__pycache__/
+.DS_Store
+Thumbs.db
