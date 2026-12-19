@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mes Trains</title>
+<meta name="description" content="Prochains départs du RER A et de la ligne L, en temps réel ou à l’avance.">
+<meta name="theme-color" content="#003087">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mes Trains">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="titlebar">
+      <div>
+        <h1>Mes Trains</h1>
+        <p id="updated" class="updated">Chargement…</p>
+      </div>
+      <button id="refresh" class="round" type="button" aria-label="Actualiser">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/></svg>
+      </button>
+    </div>
+
+    <nav id="favs" class="favs" aria-label="Favoris"></nav>
+
+    <section class="route" aria-label="Trajet">
+      <div class="dots" aria-hidden="true"><span class="ring"></span><span class="bar"></span><span class="dot"></span></div>
+      <div class="names">
+        <span class="lbl">Départ</span>
+        <span id="oName" class="name"></span>
+        <span class="sep"></span>
+        <span class="lbl">Arrivée</span>
+        <span id="dName" class="name"></span>
+      </div>
+      <button id="swap" class="round white" type="button" aria-label="Inverser départ et arrivée">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16"/><path d="M3 8l4-4 4 4"/><path d="M17 20V4"/><path d="M13 16l4 4 4-4"/></svg>
+      </button>
+    </section>
+
+    <div class="seg" role="group" aria-label="Moment du trajet">
+      <button type="button" data-mode="now" aria-pressed="true">Maintenant</button>
+      <button type="button" data-mode="plan" aria-pressed="false">Plus tard</button>
+    </div>
+
+    <div id="plan" class="plan" hidden>
+      <div class="plan-row">
+        <label class="field grow">Jour
+          <select id="day"></select>
+        </label>
+        <label class="field time">Heure
+          <input id="time" type="time" required>
+        </label>
+      </div>
+      <div class="seg" role="group" aria-label="Type d’horaire">
+        <button type="button" data-when="depart" aria-pressed="true">Partir après</button>
+        <button type="button" data-when="arrive" aria-pressed="false">Arriver avant</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="content">
+    <div class="listhead">
+      <p id="listTitle" class="listtitle">Prochains départs</p>
+      <div id="filters" class="filters" role="group" aria-label="Filtrer par ligne"></div>
+    </div>
+    <div id="status" class="status" hidden></div>
+    <div id="banners"></div>
+    <div id="list" aria-live="polite"></div>
+    <p id="foot" class="foot"></p>
+  </main>
+</div>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="panel-head">
+      <h2 id="sheetTitle">Choisir un trajet</h2>
+      <button id="sheetClose" class="link" type="button">OK</button>
+    </div>
+    <div class="fields">
+      <button type="button" class="pick" data-field="o"><span class="lbl">Départ</span><span id="pickO" class="v"></span></button>
+      <button type="button" class="pick" data-field="d"><span class="lbl">Arrivée</span><span id="pickD" class="v"></span></button>
+    </div>
+    <input id="search" type="search" autocomplete="off" enterkeyhint="search" aria-label="Rechercher la gare de départ" placeholder="Rechercher la gare de départ">
+    <div id="sugg" class="sugg"></div>
+    <button id="favBtn" type="button" class="primary"></button>
+    <p class="hint">Un favori vaut pour les deux sens : le bouton ⇄ inverse le trajet.</p>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
