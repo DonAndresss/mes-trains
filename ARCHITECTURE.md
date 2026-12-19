@@ -7,7 +7,7 @@ iPhone (web app)  ──HTTPS──>  Relais Cloudflare  ──HTTPS + clé─�
 
 ## L'app (`web/`)
 
-- `index.html` : structure de l'écran unique. `styles.css` : apparence (bleus #003087 / #0070BA).
+- `index.html` : structure de l'écran unique. `styles.css` : apparence (bleus #002991 / #0070BA).
 - `js/app.js` : état, affichage, événements, actualisation toutes les 30 s (uniquement app visible).
 - `js/api.js` : source réelle. `js/mock.js` : source fictive. Les deux renvoient le même format :
   - train : `{ line, terminus, depPlanned, dep, arr, cancelled, realtime }`
