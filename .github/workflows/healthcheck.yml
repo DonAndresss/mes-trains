@@ -1,0 +1,23 @@
+# Vérifie chaque lundi que le relais et l'API PRIM répondent.
+# En cas d'échec, GitHub envoie un e-mail au propriétaire du dépôt.
+# Réglage : Settings > Secrets and variables > Actions > Variables > RELAY_URL (adresse du relais, sans / final).
+name: Vérification hebdomadaire
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Interroger le relais
+        env:
+          RELAY_URL: ${{ vars.RELAY_URL }}
+        run: |
+          if [ -z "$RELAY_URL" ]; then echo "Variable RELAY_URL absente"; exit 1; fi
+          curl --fail --silent --show-error --max-time 30 "$RELAY_URL/health"
