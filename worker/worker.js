@@ -6,9 +6,11 @@
 //   ALLOWED_ORIGINS  texte  : adresses autorisées, séparées par des virgules (ex. https://moncompte.github.io,http://127.0.0.1:8080)
 //
 // Routes :
-//   GET /departures?stop=47897                                   prochains passages (temps réel)
-//   GET /journeys?from=47897&to=470549&datetime=20261222T090000&represents=departure|arrival&count=7   horaires prévus
+// Les gares sont désignées par leur identifiant de zone de correspondance (ex. 66858 Cergy Saint-Christophe, 71517 La Défense).
+//   GET /departures?stop=66858                                   prochains passages (temps réel)
+//   GET /journeys?from=66858&to=71517&datetime=20261222T090000&represents=departure|arrival&count=7   horaires prévus
 //   GET /disruptions?line=C01742                                 perturbations d'une ligne
+//   GET /places?q=Houilles                                       recherche de gare (pour retrouver un identifiant)
 //   GET /health                                                  vérifie que PRIM répond (pour la surveillance)
 
 const PRIM = 'https://prim.iledefrance-mobilites.fr/marketplace';
@@ -55,8 +57,8 @@ export default {
         return reply({ error: 'params' }, 400, cors);
       }
       const p = new URLSearchParams({
-        from: `stop_area:IDFM:monomodalStopPlace:${from}`,
-        to: `stop_area:IDFM:monomodalStopPlace:${to}`,
+        from: `stop_area:IDFM:${from}`, // identifiant de zone de correspondance (champ "nav" de stations.json)
+        to: `stop_area:IDFM:${to}`,
         datetime, datetime_represents: represents, count: String(count),
         max_nb_transfers: '0', data_freshness: 'base_schedule',
       });
@@ -68,6 +70,13 @@ export default {
       if (!LINES.includes(line)) return reply({ error: 'line' }, 400, cors);
       target = `${PRIM}/v2/navitia/line_reports/lines/${encodeURIComponent(`line:IDFM:${line}`)}/line_reports`;
       ttl = 60;
+    } else if (url.pathname === '/places') {
+      // Recherche de gares (sert à retrouver les identifiants du calculateur d'itinéraires).
+      const text = q.get('q') || '';
+      if (!/^[\p{L}\d' -]{2,50}$/u.test(text)) return reply({ error: 'q' }, 400, cors);
+      const p = new URLSearchParams({ q: text, 'type[]': 'stop_area', count: '5' });
+      target = `${PRIM}/v2/navitia/places?${p}`;
+      ttl = 86400;
     } else {
       return reply({ error: 'not_found' }, 404, cors);
     }
