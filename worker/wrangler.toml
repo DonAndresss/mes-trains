@@ -1,0 +1,11 @@
+# Configuration du relais pour l'outil Wrangler (facultatif : le relais peut aussi être collé dans l'éditeur Cloudflare).
+name = "mes-trains-relais"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+
+[vars]
+# Adresses autorisées à appeler le relais (à compléter avec l'adresse GitHub Pages).
+ALLOWED_ORIGINS = "http://127.0.0.1:8080,http://localhost:8080"
+
+# La clé PRIM n'est PAS ici : c'est un secret Cloudflare (PRIM_API_KEY).
+# En local : fichier .dev.vars (ignoré par git), voir .dev.vars.example

@@ -1,0 +1,2 @@
+# Copier ce fichier en .dev.vars (ignoré par git) et y mettre la vraie clé PRIM pour tester le relais en local.
+PRIM_API_KEY=remplacer-par-votre-cle-prim
