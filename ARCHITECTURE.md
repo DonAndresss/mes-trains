@@ -25,11 +25,13 @@ iPhone (web app)  ──HTTPS──>  Relais Cloudflare  ──HTTPS + clé─�
 | Plus tard | Navitia `journeys`, trains directs A et L, horaires prévus | Une section de transport par trajet |
 | Perturbations | Navitia `line_reports` par ligne | Seules les perturbations actives ; `NO_SERVICE` = interrompu, retards/service réduit = perturbé |
 
-Identifiants : gare = `monomodalStopPlace` du référentiel IDFM (ex. 47897 = Cergy Saint-Christophe), RER A = `C01742`, ligne L = `C01740`.
+Identifiants : dans l'app, une gare = sa zone d'arrêt IDFM (`id`, ex. 47897 = Cergy Saint-Christophe, sert aux favoris). Pour PRIM, on utilise sa zone de correspondance (`nav`, ex. 66858) : elle couvre tous les quais de la gare (RER A et ligne L), et c'est le seul identifiant accepté par le calculateur d'itinéraires (`stop_area:IDFM:66858`). Les deux sont dans `stations.json` (jeux open data IDFM « arrets-lignes » et « zones-d-arrets »). RER A = `C01742`, ligne L = `C01740`.
+
+Vérifié avec les vraies réponses PRIM (19/12/2026) : temps réel (SIRI Lite), horaires prévus (départ et arrivée), perturbations. Les perturbations « gare » (pannes d'ascenseur, ~280 en permanence) sont écartées : on ne garde que celles qui touchent la ligne entière, et un seul bandeau par ligne. Le recoupement temps réel entre gare de départ et gare d'arrivée se fait par référence de course, puis par numéro de train.
 
 ## Le relais (`worker/worker.js`)
 
-- Seules 3 routes (+ `/health`), paramètres contrôlés : impossible de s'en servir pour appeler autre chose.
+- Seules 4 routes (départs, horaires, perturbations, recherche de gare) + `/health`, paramètres contrôlés : impossible de s'en servir pour appeler autre chose.
 - Répond uniquement aux adresses listées dans `ALLOWED_ORIGINS`.
 - Cache : 20 s (temps réel), 60 s (perturbations), 5 min (horaires prévus).
 - Clé dans le secret Cloudflare `PRIM_API_KEY`.
